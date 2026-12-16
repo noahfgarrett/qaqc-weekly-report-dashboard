@@ -7,6 +7,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.3.8',
+    date: '2026-12-16T18:27:40Z',
+    type: 'fix',
+    notes: [
+      'Electrical charts and totals count each comma- or semicolon-separated Issue ID on Final inspections marked COR or NCR',
+      'A flagged Final inspection without an ID still counts as one finding',
+    ],
+  },
+  {
     version: '1.3.7',
     date: '2026-11-19T14:06:55Z',
     type: 'fix',

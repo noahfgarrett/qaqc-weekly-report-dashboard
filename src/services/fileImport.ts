@@ -29,6 +29,8 @@ const KNOWN_HEADERS = new Set([
   'issues',
   'issuefound',
   'issuesfound',
+  'issueid',
+  'issueids',
   'generalcontractor',
   'no',
   'weldno',

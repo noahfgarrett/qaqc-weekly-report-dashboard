@@ -70,6 +70,7 @@ interface InspectionRecord {
   phase: string
   workWeek: WorkWeek | null
   issue: string
+  issueIds: string
   contractor: string
   discipline: string
   subtype: string
@@ -171,6 +172,7 @@ function normalizeInspection(row: Record<string, unknown>): InspectionRecord {
     phase: value(row, ['Inspection Phase', 'Phase of Inspection', 'Inspection Status', 'Phase']),
     workWeek: parseWorkWeek(value(row, ['Work Week Observed', 'Observed Work Week', 'Week Observed', 'WW Observed', 'Work Week', 'WW'])),
     issue: value(row, ['Issue?', 'Issues?', 'Issue Found?', 'Issues Found', 'Issue']),
+    issueIds: value(row, ['Issue ID', 'Issue IDs']),
     contractor: value(row, ['General Contractor'])
       || value(row, ['Contractor', 'Responsible Contractor'])
       || 'Unassigned',
@@ -463,6 +465,13 @@ export function selectIssueDetailExportRows(rows: IssueDetailRow[], pageSize = 1
   return [...reportRows, ...discussionRows.slice(0, availableDiscussionRows)]
 }
 
+function electricalIssueCount(row: InspectionRecord): number {
+  if (!/^(COR|NCR)$/i.test(row.issue.trim())) return 0
+  const ids = row.issueIds.split(/[,;]/).map((id) => id.trim()).filter(Boolean)
+  // Older logs can flag a finding before any ID is assigned.
+  return Math.max(1, ids.length)
+}
+
 function buildElectrical(records: InspectionRecord[], reportWeek: WorkWeek): ElectricalPoint[] {
   const weeks = enumerateWorkWeeks(START_WEEK, reportWeek)
   return weeks.map((week) => {
@@ -472,9 +481,7 @@ function buildElectrical(records: InspectionRecord[], reportWeek: WorkWeek): Ele
     return {
       workWeek: week.label,
       finals: finalRows.length,
-      issuesFound: finalRows.filter((row) =>
-        row.issue && row.issue.trim().toLowerCase() !== 'no issue found',
-      ).length,
+      issuesFound: finalRows.reduce((sum, row) => sum + electricalIssueCount(row), 0),
     }
   })
 }

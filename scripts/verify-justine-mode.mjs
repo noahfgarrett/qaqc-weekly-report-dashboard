@@ -40,10 +40,13 @@ const bundle = {
       id: 'electrical',
       name: 'Electrical Inspection Log',
       rows: [
-        { 'Inspection Phase': 'Final', 'Work Week Observed': "WW31'2026", 'Issue?': 'No Issue Found' },
-        { 'Inspection Phase': 'Final', 'Work Week Observed': "WW32'2026", 'Issue?': 'BIM-22' },
-        { 'Inspection Phase': 'Final', 'Work Week Observed': "WW33'2026", 'Issue?': 'No Issue Found' },
-        { 'Inspection Phase': 'Draft', 'Work Week Observed': "WW33'2026", 'Issue?': 'BIM-23' },
+        { 'Inspection Phase': 'Final', 'Work Week Observed': "WW29'2026", 'Issue?': 'COR' },
+        { 'Inspection Phase': 'Final', 'Work Week Observed': "WW29'2026", 'Issue?': 'No Issue Found', 'Issue ID': '1010' },
+        { 'Inspection Phase': 'Final', 'Work Week Observed': "WW29'2026", 'Issue?': 'Other', 'Issue ID': '1011' },
+        { 'Inspection Phase': 'Final', 'Work Week Observed': "WW31'2026", 'Issue?': 'COR', 'Issue ID': 1111 },
+        { 'Inspection Phase': 'Final', 'Work Week Observed': "WW32'2026", 'Issue?': 'NCR', 'Issue ID': '1122, 1123' },
+        { 'Inspection Phase': 'Final', 'Work Week Observed': "WW33'2026", 'Issue?': ' cor ', 'Issue ID': '1143; 1144, ;1145;' },
+        { 'Inspection Phase': 'Draft', 'Work Week Observed': "WW33'2026", 'Issue?': 'NCR', 'Issue ID': '1146;1147' },
       ],
     },
     welding: {
@@ -110,7 +113,11 @@ expectedDeltas.forEach((expected, id) => {
   }
 })
 
-if (report.summary.electricalFinals !== 2 || report.summary.electricalIssuesFound !== 1) {
+const weeklyIssues = report.electrical.slice(-5).map((point) => point.issuesFound)
+if (weeklyIssues.join(',') !== '1,0,1,2,3') {
+  throw new Error('Unexpected electrical issues by week: ' + weeklyIssues.join(','))
+}
+if (report.summary.electricalFinals !== 2 || report.summary.electricalIssuesFound !== 5 || report.summary.deltas.electricalIssuesFound !== 4) {
   throw new Error('Electrical summary cards did not aggregate both Justine weeks.')
 }
 if (report.summary.weldsChecked !== 3 || report.summary.weldsSigned !== 2 || Math.abs(report.summary.reportWeekSignoffRate - 66.6667) > 0.01) {
@@ -130,6 +137,9 @@ if (report.issueTable.find((row) => row.id === '104')?.group !== 'Opened in Repo
 }
 
 const oac = buildReportModel(bundle, mergeFilters({ reportingMode: 'oac' }), now)
+if (oac.summary.electricalFinals !== 1 || oac.summary.electricalIssuesFound !== 2 || oac.summary.deltas.electricalIssuesFound !== 1) {
+  throw new Error('OAC should count two issues from one Final inspection in WW32.')
+}
 if (oac.periodLabel !== "WW32'2026" || metric(oac, 'opened-week') !== 2 || metric(oac, 'closed-week') !== 1) {
   throw new Error('OAC no longer uses the previous completed work week.')
 }
