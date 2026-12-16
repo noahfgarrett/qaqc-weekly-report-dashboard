@@ -51,32 +51,65 @@ export function selectUpdateAsset(assets: GitHubAsset[] | undefined): SelectedUp
   }
 }
 
-export async function checkForUpdate(): Promise<UpdateInfo | null> {
+const rawBase = `https://raw.githubusercontent.com/${__GITHUB_REPO__}`
+
+async function request(url: string, options: RequestInit = {}): Promise<Response> {
   const controller = new AbortController()
   const timer = window.setTimeout(() => controller.abort(), TIMEOUT_MS)
   try {
-    const response = await fetch(`https://api.github.com/repos/${__GITHUB_REPO__}/releases/latest`, {
-      signal: controller.signal,
-      headers: { Accept: 'application/vnd.github+json' },
-    })
-    if (!response.ok) return null
-
-    const release = (await response.json()) as GitHubRelease
-    const remoteVersion = release.tag_name.replace(/^v/, '')
-    if (!isNewer(remoteVersion, __APP_VERSION__)) return null
-
-    const selectedAsset = selectUpdateAsset(release.assets)
-    if (!selectedAsset) return null
-
-    return {
-      version: remoteVersion,
-      releaseNotes: release.body ?? '',
-      rawDownloadUrl: `https://raw.githubusercontent.com/${__GITHUB_REPO__}/${encodeURIComponent(release.tag_name)}/release/QAQC-Weekly-Report-Dashboard.html`,
-      ...selectedAsset,
-    }
-  } catch {
-    return null
+    const response = await fetch(url, { ...options, cache: 'no-store', signal: controller.signal })
+    if (!response.ok) throw new Error(`Update check failed: HTTP ${response.status}`)
+    return response
   } finally {
     window.clearTimeout(timer)
+  }
+}
+
+function newerVersion(version: string): boolean {
+  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Invalid update version')
+  return isNewer(version, __APP_VERSION__)
+}
+
+function taggedHtml(tag: string): string {
+  return `${rawBase}/${tag}/release/QAQC-Weekly-Report-Dashboard.html`
+}
+
+async function checkManifest(): Promise<UpdateInfo | null> {
+  const response = await request(`${rawBase}/main/release/latest.json?check=${Date.now()}`)
+  const { version, notes } = await response.json()
+  if (!newerVersion(version)) return null
+
+  // The main branch can move ahead of a published tag during a release.
+  const rawDownloadUrl = taggedHtml(`v${version}`)
+  await request(rawDownloadUrl, { method: 'HEAD' })
+  return {
+    version,
+    releaseNotes: Array.isArray(notes) ? notes.join('\n') : '',
+    rawDownloadUrl,
+    downloadUrl: rawDownloadUrl,
+    assetApiUrl: rawDownloadUrl,
+    assetName: `QAQC-Weekly-Report-Dashboard-v${version}.html`,
+    downloadKind: 'html',
+  }
+}
+
+export async function checkForUpdate(): Promise<UpdateInfo | null> {
+  try {
+    return await checkManifest()
+  } catch {
+    const response = await request(`https://api.github.com/repos/${__GITHUB_REPO__}/releases/latest`, {
+      headers: { Accept: 'application/vnd.github+json' },
+    })
+    const release = (await response.json()) as GitHubRelease
+    const version = release.tag_name.replace(/^v/, '')
+    if (!newerVersion(version)) return null
+    const selectedAsset = selectUpdateAsset(release.assets)
+    if (!selectedAsset) throw new Error('No packaged HTML available')
+    return {
+      version,
+      releaseNotes: release.body ?? '',
+      rawDownloadUrl: taggedHtml(release.tag_name),
+      ...selectedAsset,
+    }
   }
 }

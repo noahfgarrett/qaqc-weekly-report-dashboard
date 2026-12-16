@@ -45,10 +45,10 @@ outputs/QAQC-Weekly-Report-Dashboard-v<version>.html
 
 1. Update `package.json` version and `src/data/changelog.ts`.
 2. Run `npm run build`.
-3. Create a GitHub release tag.
+3. Commit both generated files in `release/` to main and create the matching GitHub release tag.
 4. Attach the versioned HTML file from `outputs/` to the release.
 
-The in-app updater expects the latest release to include an `.html` asset. The modal downloads that asset directly as a browser download; users do not need to open GitHub.
+The updater checks `release/latest.json` on main, confirms the newer tagged HTML exists, and uses the GitHub Releases API as a fallback. Keep attaching the versioned `.html` asset for earlier dashboards. Downloads stay in-app.
 
 ## Security
 

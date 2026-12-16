@@ -1,7 +1,7 @@
 {
   "name": "qaqc-weekly-report-dashboard",
   "private": true,
-  "version": "1.3.8",
+  "version": "1.3.9",
   "type": "module",
   "repository": {
     "type": "git",
@@ -17,6 +17,7 @@
     "test:open-aging": "node scripts/verify-open-aging.mjs",
     "test:pending-status": "node scripts/verify-pending-status.mjs",
     "test:justine-mode": "node scripts/verify-justine-mode.mjs",
+    "test:updates": "node scripts/verify-updates.mjs",
     "test:data-quality": "node scripts/verify-data-quality.mjs"
   },
   "dependencies": {

@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { CHANGELOG } from './src/data/changelog'
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf-8')) as {
   version: string
@@ -17,7 +18,22 @@ function repoSlug(): string {
 
 export default defineConfig({
   base: './',
-  plugins: [react(), viteSingleFile()],
+  plugins: [
+    react(),
+    viteSingleFile(),
+    {
+      name: 'dashboard-release-manifest',
+      generateBundle() {
+        const latest = CHANGELOG[0]
+        if (latest.version !== pkg.version) this.error('Update the changelog to match package.json.')
+        this.emitFile({
+          type: 'asset',
+          fileName: 'latest.json',
+          source: JSON.stringify({ version: pkg.version, notes: latest.notes }, null, 2) + '\n',
+        })
+      },
+    },
+  ],
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __GITHUB_REPO__: JSON.stringify(repoSlug()),

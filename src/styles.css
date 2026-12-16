@@ -3127,6 +3127,10 @@ select:disabled {
   color: var(--accent-strong);
 }
 
+.update-status.check-failed .update-status-icon {
+  color: #b45309;
+}
+
 .update-status > div {
   display: grid;
   gap: 2px;

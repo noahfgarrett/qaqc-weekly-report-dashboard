@@ -1,0 +1,7 @@
+{
+  "version": "1.3.9",
+  "notes": [
+    "Update checks can now find packaged releases even when GitHub limits API requests",
+    "Updates shows when a check fails instead of reporting that the app is up to date"
+  ]
+}

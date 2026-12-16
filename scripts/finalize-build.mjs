@@ -21,6 +21,7 @@ mkdirSync(releaseDir, { recursive: true })
 copyFileSync(distIndex, distNamed)
 copyFileSync(distIndex, outputFile)
 copyFileSync(distIndex, releaseFile)
+copyFileSync(resolve(root, 'dist/latest.json'), resolve(releaseDir, 'latest.json'))
 rmSync(legacyOutputFile, { force: true })
 
 console.log(`Wrote ${distNamed}`)

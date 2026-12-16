@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   Archive,
@@ -247,6 +247,7 @@ function UpdateModal({
   info,
   defaultTab,
   checking,
+  checkFailed,
   lastChecked,
   onCheck,
 }: {
@@ -255,6 +256,7 @@ function UpdateModal({
   info: UpdateInfo | null
   defaultTab: 'update' | 'changelog'
   checking: boolean
+  checkFailed: boolean
   lastChecked: Date | null
   onCheck: () => Promise<void>
 }) {
@@ -316,6 +318,12 @@ function UpdateModal({
     if (Number.isNaN(date.getTime())) return ''
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
   }
+
+  const status = info ? `v${info.version} is available`
+    : checking ? 'Checking for updates'
+    : checkFailed ? 'Could not check for updates'
+    : lastChecked ? `v${__APP_VERSION__} is up to date` : `v${__APP_VERSION__}`
+  const StatusIcon = info ? Bell : checking ? RefreshCw : checkFailed ? AlertCircle : lastChecked ? CheckCircle2 : History
 
   return (
     <Modal open={open} title={info ? 'Update Available' : 'Changelog'} onClose={onClose} wide>
@@ -393,11 +401,12 @@ function UpdateModal({
         )
       ) : (
         <div className="changelog-panel">
-          <div className={cx('update-status', info && 'has-update')}>
-            <span className="update-status-icon">{info ? <Bell size={18} /> : <CheckCircle2 size={18} />}</span>
-            <div>
-              <strong>{info ? `v${info.version} is available` : `v${__APP_VERSION__} is up to date`}</strong>
-              <span>{lastChecked ? `Last checked ${lastChecked.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Checks automatically while the app is open'}</span>
+          <div className={cx('update-status', info && 'has-update', checkFailed && 'check-failed')}>
+            <span className="update-status-icon"><StatusIcon size={18} /></span>
+            <div role="status">
+              <strong>{status}</strong>
+              <span>{checkFailed ? 'The update service could not be reached. Try again shortly.'
+                : lastChecked ? `Last checked ${lastChecked.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Checks automatically while the app is open'}</span>
             </div>
             <button className="button secondary compact" type="button" disabled={checking} onClick={() => void onCheck()}>
               <RefreshCw size={14} className={cx(checking && 'spin')} />
@@ -413,7 +422,7 @@ function UpdateModal({
                     <ChevronDown size={15} className={cx(!expanded && 'collapsed')} />
                     <strong>v{entry.version}</strong>
                     <span className="release-type">{entry.type}</span>
-                    {index === 0 && <span className="latest-label">Latest</span>}
+                    {index === 0 && lastChecked && !checkFailed && <span className="latest-label">Latest</span>}
                     <time>{formatReleaseDate(entry.date)}</time>
                   </button>
                   {expanded && (
@@ -1955,6 +1964,8 @@ export default function App() {
   const [updateOpen, setUpdateOpen] = useState(false)
   const [updateDefaultTab, setUpdateDefaultTab] = useState<'update' | 'changelog'>('changelog')
   const [updateChecking, setUpdateChecking] = useState(false)
+  const [updateCheckFailed, setUpdateCheckFailed] = useState(false)
+  const updateInFlight = useRef(false)
   const [lastUpdateCheck, setLastUpdateCheck] = useState<Date | null>(null)
   const [dataQualityReview, setDataQualityReview] = useState<DataQualityReview | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -1996,47 +2007,34 @@ export default function App() {
     clearLegacyConnectionData()
   }, [])
 
-  useEffect(() => {
-    if (!import.meta.env.PROD) return
-    let active = true
-    const poll = async (): Promise<void> => {
-      const info = await checkForUpdate()
-      if (!active) return
-      setUpdateInfo(info)
-      setLastUpdateCheck(new Date())
-      if (info && dismissedUpdateVersionRef.current !== info.version) {
-        setUpdateDefaultTab('update')
-        setUpdateOpen(true)
-      }
-    }
-    void poll()
-    const interval = window.setInterval(() => void poll(), 15 * 60 * 1000)
-    const handleVisibility = (): void => {
-      if (document.visibilityState === 'visible') void poll()
-    }
-    document.addEventListener('visibilitychange', handleVisibility)
-    return () => {
-      active = false
-      window.clearInterval(interval)
-      document.removeEventListener('visibilitychange', handleVisibility)
-    }
-  }, [])
-
-  async function handleManualUpdateCheck(): Promise<void> {
-    if (updateChecking) return
+  const runUpdateCheck = useCallback(async (manual = false): Promise<void> => {
+    if (updateInFlight.current) return
+    updateInFlight.current = true
     setUpdateChecking(true)
+    setUpdateCheckFailed(false)
     try {
       const info = await checkForUpdate()
       setUpdateInfo(info)
       setLastUpdateCheck(new Date())
-      if (info) {
-        dismissedUpdateVersionRef.current = null
+      if (manual) dismissedUpdateVersionRef.current = null
+      if (info && dismissedUpdateVersionRef.current !== info.version) {
         setUpdateDefaultTab('update')
+        setUpdateOpen(true)
       }
+    } catch {
+      setUpdateCheckFailed(true)
     } finally {
+      updateInFlight.current = false
       setUpdateChecking(false)
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    if (!import.meta.env.PROD) return
+    void runUpdateCheck()
+    const interval = window.setInterval(() => void runUpdateCheck(), 15 * 60 * 1000)
+    return () => window.clearInterval(interval)
+  }, [runUpdateCheck])
 
   function bundleForImports(next: Partial<Record<SheetRole, ImportedSheetFile>>): SheetBundle {
     const complete = (Object.keys(ROLE_CONFIG) as SheetRole[]).every((role) => Boolean(next[role]))
@@ -2460,8 +2458,9 @@ export default function App() {
         info={updateInfo}
         defaultTab={updateDefaultTab}
         checking={updateChecking}
+        checkFailed={updateCheckFailed}
         lastChecked={lastUpdateCheck}
-        onCheck={handleManualUpdateCheck}
+        onCheck={() => runUpdateCheck(true)}
       />
 
       <DataQualityModal

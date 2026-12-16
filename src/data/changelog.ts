@@ -7,6 +7,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.3.9',
+    date: '2026-12-16T20:21:00Z',
+    type: 'fix',
+    notes: [
+      'Update checks can now find packaged releases even when GitHub limits API requests',
+      'Updates shows when a check fails instead of reporting that the app is up to date',
+    ],
+  },
+  {
     version: '1.3.8',
     date: '2026-12-16T18:27:40Z',
     type: 'fix',
