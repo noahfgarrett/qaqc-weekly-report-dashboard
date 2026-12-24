@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
+  Columns3,
   Copy,
   Download,
   FileSpreadsheet,
@@ -29,7 +30,7 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import { buildReportModel, mergeFilters, selectIssueDetailExportRows } from '@/calculations/report'
+import { buildReportModel, issueDetailPages, mergeFilters, ISSUE_ROWS_PER_COLUMN, type IssueLayout } from '@/calculations/report'
 import { buildSampleBundle } from '@/data/sampleData'
 import { CHANGELOG, type ChangelogEntry } from '@/data/changelog'
 import { exportReportDeck } from '@/export/pptx'
@@ -99,8 +100,6 @@ const EMPTY_BUNDLE: SheetBundle = {
 }
 
 const PREVIEW_BUNDLE = buildSampleBundle()
-const ISSUE_ROWS_PER_EXPORT_SLIDE = 14
-const ISSUE_ROWS_PER_APP_SLIDE = 12
 const EXPORT_COOLDOWN_MS = 3000
 
 interface DataQualityReview {
@@ -112,11 +111,6 @@ interface DataQualityReview {
 
 function waitForExportCooldown(): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, EXPORT_COOLDOWN_MS))
-}
-
-function chunkRows<T>(rows: T[], size: number): T[][] {
-  if (rows.length === 0) return [[]]
-  return Array.from({ length: Math.ceil(rows.length / size) }, (_, index) => rows.slice(index * size, (index + 1) * size))
 }
 
 function cx(...classes: Array<string | false | null | undefined>): string {
@@ -1230,11 +1224,37 @@ function OverviewSlide({ report, exportable }: { report: ReturnType<typeof build
   )
 }
 
+function CompactIssueLists({ columns }: { columns: IssueDetailRow[][] }) {
+  return (
+    <div className="issue-lists" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}>
+      {columns.map((column, index) => (
+        <ol className="issue-list" key={index}>
+          {column.map((row, i) => (
+            <li
+              key={`${row.id}-${i}`}
+              className={cx(row.group === 'Open for Discussion' && 'open-discussion-row')}
+              title={[`#${row.id} | ${row.subtype} | ${row.status}`, row.title, row.contractor,
+                `Created: ${row.createdOn} (${row.workWeek})`, row.workWeekClosed !== 'Open' && `Closed: ${row.workWeekClosed}`,
+                row.dueDate && `Due: ${row.dueDate}`].filter(Boolean).join('\n')}
+            >
+              <div className="issue-list-heading">
+                <strong>#{row.id}</strong>
+                <span>{row.subtype}</span>
+                <span className={cx('status-pill', row.status.toLowerCase().replace(/\s+/g, '-'))}>{row.status}</span>
+              </div>
+              <div className="issue-list-title">{row.title}</div>
+            </li>
+          ))}
+        </ol>
+      ))}
+    </div>
+  )
+}
+
 function IssueTableSlide({
   report,
   exportable,
-  rows,
-  summaryRows,
+  columns,
   pageIndex = 0,
   pageCount = 1,
   onPreviousPage,
@@ -1242,19 +1262,17 @@ function IssueTableSlide({
 }: {
   report: ReturnType<typeof buildReportModel>
   exportable?: boolean
-  rows?: IssueDetailRow[]
-  summaryRows?: IssueDetailRow[]
+  columns: IssueDetailRow[][]
   pageIndex?: number
   pageCount?: number
   onPreviousPage?: () => void
   onNextPage?: () => void
 }) {
-  const allRows = summaryRows ?? report.issueTable
-  const groupCounts = allRows.reduce<Record<string, number>>((acc, row) => {
+  const groupCounts = report.issueTable.reduce<Record<string, number>>((acc, row) => {
     acc[row.group] = (acc[row.group] ?? 0) + 1
     return acc
   }, {})
-  const visibleRows = rows ?? report.issueTable
+  const visibleRows = columns[0]
   const detailCards: Array<{ group: IssueDetailRow['group']; label: string }> = [
     report.activeFilters.oac
       ? {
@@ -1274,10 +1292,10 @@ function IssueTableSlide({
   ]
   return (
     <SlideShell
-      title="BIM Issues Detail"
+      title="Issue Detail"
       icon={<Table2 size={18} />}
       exportable={exportable}
-      className="issue-detail-slide"
+      className={cx('issue-detail-slide', columns.length > 1 && 'compact-issues')}
       headerExtra={(
         <IssueDetailHeader
           pageIndex={pageIndex}
@@ -1295,38 +1313,40 @@ function IssueTableSlide({
           </div>
         ))}
       </div>
-      <div className={cx('issue-table-wrap', exportable && 'export-page')}>
-        <table className="issue-table">
-          <thead>
-            <tr>
-              {['ID', 'Subtype', 'Status', 'Title', 'Contractor', 'Work Week', 'Created On', 'Work Week Closed', 'Due Date'].map((header) => (
-                <th key={header}>{header}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {visibleRows.map((row, index) => (
-              <tr
-                className={cx(row.group === 'Open for Discussion' && 'open-discussion-row')}
-                key={`${row.id}-${row.workWeekClosed}-${index}`}
-                title={row.group === 'Open for Discussion' ? 'Open for discussion' : undefined}
-              >
-                <td>{row.id}</td>
-                <td>{row.subtype}</td>
-                <td>
-                  <span className={cx('status-pill', row.status.toLowerCase().replace(/\s+/g, '-'))}>{row.status}</span>
-                </td>
-                <td>{row.title}</td>
-                <td>{row.contractor}</td>
-                <td>{row.workWeek}</td>
-                <td>{row.createdOn}</td>
-                <td>{row.workWeekClosed}</td>
-                <td>{row.dueDate}</td>
+      {columns.length > 1 ? <CompactIssueLists columns={columns} /> : (
+        <div className={cx('issue-table-wrap', exportable && 'export-page')}>
+          <table className="issue-table">
+            <thead>
+              <tr>
+                {['ID', 'Subtype', 'Status', 'Title', 'Contractor', 'Work Week', 'Created On', 'Work Week Closed', 'Due Date'].map((header) => (
+                  <th key={header}>{header}</th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {visibleRows.map((row, index) => (
+                <tr
+                  className={cx(row.group === 'Open for Discussion' && 'open-discussion-row')}
+                  key={`${row.id}-${row.workWeekClosed}-${index}`}
+                  title={row.group === 'Open for Discussion' ? 'Open for discussion' : undefined}
+                >
+                  <td>{row.id}</td>
+                  <td>{row.subtype}</td>
+                  <td>
+                    <span className={cx('status-pill', row.status.toLowerCase().replace(/\s+/g, '-'))}>{row.status}</span>
+                  </td>
+                  <td title={row.title}>{row.title}</td>
+                  <td>{row.contractor}</td>
+                  <td>{row.workWeek}</td>
+                  <td>{row.createdOn}</td>
+                  <td>{row.workWeekClosed}</td>
+                  <td>{row.dueDate}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </SlideShell>
   )
 }
@@ -1954,6 +1974,7 @@ export default function App() {
   const [workspaceTab, setWorkspaceTab] = useState<'report' | 'manual'>('report')
   const [activeSlide, setActiveSlide] = useState<'overview' | 'issues' | 'field'>('overview')
   const [issuePageIndex, setIssuePageIndex] = useState(0)
+  const [issueLayout, setIssueLayout] = useState<IssueLayout>('auto')
   const [imports, setImports] = useState<Partial<Record<SheetRole, ImportedSheetFile>>>({})
   const [importing, setImporting] = useState(false)
   const [exporting, setExporting] = useState(false)
@@ -1978,26 +1999,11 @@ export default function App() {
   const showSheetPanel = !hasReport || sheetPanelOpen
 
   const report = useMemo(() => buildReportModel(bundle, filters, new Date()), [bundle, filters])
-  const issueExportRows = useMemo(
-    () => selectIssueDetailExportRows(report.issueTable, ISSUE_ROWS_PER_EXPORT_SLIDE),
-    [report.issueTable],
-  )
-  const issueExportPages = useMemo(
-    () => chunkRows(issueExportRows, ISSUE_ROWS_PER_EXPORT_SLIDE),
-    [issueExportRows],
-  )
-  const issueAppRows = useMemo(
-    () => selectIssueDetailExportRows(report.issueTable, ISSUE_ROWS_PER_APP_SLIDE),
-    [report.issueTable],
-  )
-  const issueAppPages = useMemo(
-    () => chunkRows(issueAppRows, ISSUE_ROWS_PER_APP_SLIDE),
-    [issueAppRows],
-  )
+  const issuePages = useMemo(() => issueDetailPages(report.issueTable, issueLayout), [report.issueTable, issueLayout])
 
   useEffect(() => {
     setIssuePageIndex(0)
-  }, [issueAppRows])
+  }, [issuePages])
 
   useEffect(() => {
     saveFilters(filters)
@@ -2151,12 +2157,11 @@ export default function App() {
       ? (
           <IssueTableSlide
             report={report}
-            rows={issueAppPages[issuePageIndex] ?? []}
-            summaryRows={issueAppRows}
-            pageIndex={issuePageIndex}
-            pageCount={issueAppPages.length}
+            columns={issuePages[issuePageIndex] ?? issuePages[0]}
+            pageIndex={issuePages[issuePageIndex] ? issuePageIndex : 0}
+            pageCount={issuePages.length}
             onPreviousPage={() => setIssuePageIndex((current) => Math.max(0, current - 1))}
-            onNextPage={() => setIssuePageIndex((current) => Math.min(issueAppPages.length - 1, current + 1))}
+            onNextPage={() => setIssuePageIndex((current) => Math.min(issuePages.length - 1, current + 1))}
           />
         )
       : <FieldSlide report={report} />
@@ -2267,7 +2272,7 @@ export default function App() {
                 onClick={async () => {
                   setExporting(true)
                   try {
-                    await exportReportDeck(report)
+                    await exportReportDeck(report, issueLayout)
                   } catch (err) {
                     setError(err instanceof Error ? `PowerPoint export failed: ${err.message}` : 'PowerPoint export failed.')
                   } finally {
@@ -2427,6 +2432,18 @@ export default function App() {
                       <ClipboardCheck size={15} />
                       Inspections & Welding
                     </button>
+                    {activeSlide === 'issues' && report.issueTable.length > ISSUE_ROWS_PER_COLUMN && (
+                      <div className="issue-layout" role="group" aria-label="Issue Detail layout">
+                        <button type="button" aria-pressed={issueLayout === 'auto'} onClick={() => setIssueLayout('auto')}
+                          title="Fit up to 36 issues per slide">
+                          <Columns3 size={14} /> Auto
+                        </button>
+                        <button type="button" aria-pressed={issueLayout === 'table'} onClick={() => setIssueLayout('table')}
+                          title="Show all nine columns, 12 issues per slide">
+                          <Table2 size={14} /> Full table
+                        </button>
+                      </div>
+                    )}
                   </nav>
                   {slide}
                 </>
@@ -2477,14 +2494,13 @@ export default function App() {
       {hasReport && (
         <div className="export-deck" aria-hidden="true">
           <OverviewSlide report={report} exportable />
-          {issueExportPages.map((rows, index) => (
+          {issuePages.map((columns, index) => (
             <IssueTableSlide
               key={`issues-${index}`}
               report={report}
-              rows={rows}
-              summaryRows={issueExportRows}
+              columns={columns}
               pageIndex={index}
-              pageCount={issueExportPages.length}
+              pageCount={issuePages.length}
               exportable
             />
           ))}

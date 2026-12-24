@@ -10,7 +10,7 @@ const entryPath = resolve(temporaryDirectory, 'pending-status-check.ts')
 const outputDirectory = resolve(temporaryDirectory, 'dist')
 
 const entrySource = `
-import { buildReportModel, mergeFilters, selectIssueDetailExportRows } from ${JSON.stringify(resolve(root, 'src/calculations/report.ts'))}
+import { buildReportModel, issueDetailPages, mergeFilters, selectIssueDetailExportRows } from ${JSON.stringify(resolve(root, 'src/calculations/report.ts'))}
 
 const emptySheet = (name) => ({ id: name, name, rows: [] })
 const bundle = {
@@ -108,28 +108,26 @@ if (strictDetailReport.issueTable.some((row) => row.id === '2000' || row.id === 
 if (strictDetailReport.issueTable.some((row) => row.id === '1024')) {
   throw new Error('A current-week open issue leaked into the gray supplemental discussion rows.')
 }
-const exportFixture = [
-  ...Array.from({ length: 5 }, (_, index) => ({ ...strictDetailReport.issueTable[0], id: 'R-' + index, group: 'Opened in Report Week' })),
-  ...Array.from({ length: 20 }, (_, index) => ({ ...strictDetailReport.issueTable.at(-1), id: 'D-' + index, group: 'Open for Discussion' })),
-]
-const exportRows = selectIssueDetailExportRows(exportFixture, 14)
-if (exportRows.length !== 14 || exportRows.filter((row) => row.group === 'Open for Discussion').length !== 9) {
-  throw new Error('Supplemental open issues did not stop after filling the unused export-page rows.')
-}
-const fourOpenSlots = selectIssueDetailExportRows([
-  ...exportFixture.slice(0, 5),
-  ...exportFixture.slice(0, 5).map((row, index) => ({ ...row, id: 'R-extra-' + index })),
-  ...exportFixture.slice(5),
-], 14)
-if (fourOpenSlots.filter((row) => row.group === 'Open for Discussion').length !== 4) {
-  throw new Error('Ten reporting rows must add only the four newest open issues that fit.')
-}
-const noOpenSlots = selectIssueDetailExportRows([
-  ...Array.from({ length: 14 }, (_, index) => ({ ...exportFixture[0], id: 'R-full-' + index })),
-  ...exportFixture.slice(5),
-], 14)
-if (noOpenSlots.some((row) => row.group === 'Open for Discussion')) {
-  throw new Error('A full reporting page must not add any supplemental open issues.')
+const discussion = Array.from({ length: 20 }, (_, i) => ({ ...strictDetailReport.issueTable.at(-1), id: 'D-' + i, group: 'Open for Discussion' }))
+for (const count of [0, 5, 10, 12, 13, 24, 25, 36, 37, 48, 72, 73]) {
+  const activity = Array.from({ length: count }, (_, i) => ({ ...strictDetailReport.issueTable[0], id: 'R-' + i }))
+  for (const extras of [[], discussion]) {
+    const rows = selectIssueDetailExportRows([...activity, ...extras])
+    const columns = Math.max(1, Math.ceil(count / 12))
+    const expected = [...activity, ...extras.slice(0, columns * 12 - count)]
+    for (const layout of ['auto', 'table']) {
+      const pages = issueDetailPages(rows, layout)
+      const perPage = layout === 'auto' ? 3 : 1
+      if (pages.length !== Math.ceil(columns / perPage) || pages.some(page => page.length > perPage)
+          || pages.flat().length !== columns || pages.flat().some(column => column.length > 12)) {
+        throw new Error('Incorrect Issue Detail layout for ' + count + ' issues in ' + layout)
+      }
+      const visible = pages.flat(2)
+      if (visible.length !== expected.length || visible.some((row, i) => row !== expected[i])) {
+        throw new Error('Issue Detail dropped, reordered or added rows for ' + count + ' issues.')
+      }
+    }
+  }
 }
 const strictMetric = (id) => strictDetailReport.kpis.find((item) => item.id === id)?.rawValue
 if (strictMetric('total-opened') !== 7 || strictMetric('total-closed') !== 2 || strictMetric('remaining-open') !== 5) {

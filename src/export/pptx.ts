@@ -1,5 +1,5 @@
 import pptxgen from 'pptxgenjs'
-import { selectIssueDetailExportRows } from '@/calculations/report'
+import { issueDetailPages, ISSUE_ROWS_PER_COLUMN, type IssueLayout } from '@/calculations/report'
 import type { AgingBucket, ElectricalPoint, IssueDetailRow, KpiMetric, ReportModel, WeeklyIssuePoint, WeldingPoint } from '@/types'
 import { compactNumber, deltaLabel, percent } from '@/utils/format'
 
@@ -611,8 +611,8 @@ function addIssueTable(slide: pptxgen.Slide, rows: IssueDetailRow[]): void {
     slide.addText(label.toUpperCase(), { x: cursor + 0.05, y: y + 0.04, w: width - 0.1, h: 0.12, fontSize: 5.6, bold: true, color: C.muted, charSpacing: 0.4, margin: 0, fit: 'shrink' })
     cursor += width
   })
-  const rowStep = 0.273
-  const rowHeight = 0.255
+  const rowStep = 3.84 / ISSUE_ROWS_PER_COLUMN
+  const rowHeight = rowStep - 0.018
   rows.forEach((row, rowIndex) => {
     const yy = y + 0.35 + rowIndex * rowStep
     const openForDiscussion = row.group === 'Open for Discussion'
@@ -654,9 +654,37 @@ function addIssueTable(slide: pptxgen.Slide, rows: IssueDetailRow[]): void {
   })
 }
 
-function issuePages(rows: IssueDetailRow[], size = 14): IssueDetailRow[][] {
-  if (rows.length === 0) return [[]]
-  return Array.from({ length: Math.ceil(rows.length / size) }, (_, index) => rows.slice(index * size, (index + 1) * size))
+function addIssueLists(slide: pptxgen.Slide, columns: IssueDetailRow[][]): void {
+  const gap = 0.14
+  const width = (12.25 - (columns.length - 1) * gap) / columns.length
+  columns.forEach((column, index) => {
+    const x = 0.55 + index * (width + gap)
+    const height = 4.24 / column.length
+    column.forEach((row, i) => {
+      const y = SAFE_TOP + 1.79 + i * height
+      const discussion = row.group === 'Open for Discussion'
+      slide.addShape('rect', {
+        x, y, w: width, h: height,
+        fill: { color: discussion ? 'EDF3F7' : C.white },
+        line: { color: C.faint, width: 0.5 },
+      })
+      if (discussion) {
+        slide.addShape('rect', { x, y, w: 0.025, h: height, fill: { color: '6F879A' }, line: { color: '6F879A' } })
+      }
+      const top = y + (height - 0.29) / 2
+      const label = { y: top, h: 0.13, fontSize: 7.5, margin: 0, bold: true, fit: 'shrink' } as const
+      slide.addText(`#${row.id}`, { ...label, x: x + 0.09, w: 0.56, color: C.accentStrong })
+      slide.addText(row.subtype, { ...label, x: x + 0.68, w: width - 1.62, color: C.muted })
+      slide.addText(row.status, {
+        ...label, x: x + width - 0.9, w: 0.81, align: 'right',
+        color: row.status.toLowerCase() === 'closed' ? C.mint : C.accent,
+      })
+      slide.addText(row.title, {
+        x: x + 0.09, y: top + 0.14, w: width - 0.18, h: 0.15,
+        fontSize: 8.5, color: C.ink, margin: 0, fit: 'shrink',
+      })
+    })
+  })
 }
 
 function downloadPresentationBlob(blob: Blob, fileName: string): void {
@@ -671,7 +699,7 @@ function downloadPresentationBlob(blob: Blob, fileName: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function buildReportDeck(report: ReportModel): pptxgen {
+export function buildReportDeck(report: ReportModel, layout: IssueLayout = 'auto'): pptxgen {
   const pptx = new pptxgen()
   pptx.layout = 'LAYOUT_WIDE'
   pptx.author = 'QA/QC Weekly Report Dashboard'
@@ -702,11 +730,10 @@ export function buildReportDeck(report: ReportModel): pptxgen {
   addAging(slide1, report.aging, 8.12, SAFE_TOP + 3.9, 4.66, 1.88)
   addFooter(slide1, report)
 
-  const exportIssueRows = selectIssueDetailExportRows(report.issueTable)
-  const pages = issuePages(exportIssueRows)
-  pages.forEach((rows, pageIndex) => {
+  const pages = issueDetailPages(report.issueTable, layout)
+  pages.forEach((columns, pageIndex) => {
     const slide = pptx.addSlide()
-    addHeader(slide, `BIM Issues Detail${pages.length > 1 ? ` (${pageIndex + 1} of ${pages.length})` : ''}`, report)
+    addHeader(slide, `Issue Detail${pages.length > 1 ? ` (${pageIndex + 1} of ${pages.length})` : ''}`, report)
     const openedGroup: IssueDetailRow['group'] = report.activeFilters.oac ? 'Opened in Report Week' : 'Open Carryover'
     const periodName = report.reportingMode === 'justine' ? 'Reporting Period' : 'Report Week'
     const openedLabel = report.activeFilters.oac ? `Issues Opened During ${periodName}` : 'Issues Remaining Open'
@@ -718,7 +745,8 @@ export function buildReportDeck(report: ReportModel): pptxgen {
     slide.addText('Reporting Week', { x: 9.45, y: SAFE_TOP + 1.665, w: 0.9, h: 0.1, fontSize: 5.5, bold: true, color: C.muted, margin: 0, fit: 'shrink' })
     slide.addShape('roundRect', { x: 10.5, y: SAFE_TOP + 1.665, w: 0.16, h: 0.1, rectRadius: 0.02, fill: { color: 'EDF3F7' }, line: { color: '9AAFBE', width: 0.7 } })
     slide.addText('Most Recent Open Issues', { x: 10.72, y: SAFE_TOP + 1.665, w: 1.64, h: 0.1, fontSize: 5.5, bold: true, color: '6F879A', margin: 0, fit: 'shrink' })
-    addIssueTable(slide, rows)
+    if (columns.length === 1) addIssueTable(slide, columns[0])
+    else addIssueLists(slide, columns)
     addFooter(slide, report)
   })
 
@@ -748,8 +776,8 @@ export function buildReportDeck(report: ReportModel): pptxgen {
   return pptx
 }
 
-export async function exportReportDeck(report: ReportModel): Promise<void> {
-  const pptx = buildReportDeck(report)
+export async function exportReportDeck(report: ReportModel, layout: IssueLayout = 'auto'): Promise<void> {
+  const pptx = buildReportDeck(report, layout)
   const output = await pptx.write({ outputType: 'blob', compression: true })
   const blob = output instanceof Blob
     ? output

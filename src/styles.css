@@ -2447,6 +2447,128 @@ select:disabled {
 
 /* ======================= Issue table ======================= */
 
+.issue-layout {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  display: flex;
+  margin-left: auto;
+  padding: 2px;
+}
+
+.slide-tabs .issue-layout button {
+  border: 0;
+  border-radius: 6px;
+  font-size: 12px;
+  gap: 6px;
+  margin: 0;
+  min-height: 28px;
+  padding: 0 10px;
+}
+
+.issue-layout button[aria-pressed="true"] {
+  background: var(--white);
+  box-shadow: var(--e1);
+  color: var(--accent-strong);
+}
+
+.issue-detail-slide {
+  container-type: inline-size;
+}
+
+.compact-issues .metric-chip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+}
+
+.compact-issues .metric-chip span {
+  margin: 0;
+}
+
+.issue-lists {
+  display: grid;
+  flex: 1 1 0;
+  gap: 12px;
+  margin-top: 12px;
+  min-height: 0;
+}
+
+.issue-list {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--e2);
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  list-style: none;
+  margin: 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+.issue-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 10px;
+}
+
+.issue-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.issue-list li.open-discussion-row {
+  background: #edf3f7;
+  box-shadow: inset 3px 0 #6f879a;
+}
+
+.issue-list-heading {
+  align-items: center;
+  color: var(--ink-2);
+  display: flex;
+  font-size: 10.5px;
+  font-weight: 600;
+  gap: 8px;
+  line-height: 1.15;
+}
+
+.issue-list-heading strong {
+  color: var(--accent-strong);
+  flex: none;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  max-width: 34%;
+}
+
+.issue-list-heading span:not(.status-pill) {
+  border-left: 1px solid #c3ccd7;
+  padding-left: 8px;
+}
+
+.issue-list-heading .status-pill {
+  flex: none;
+  margin-left: auto;
+  padding: 2px 8px;
+}
+
+.issue-list-title {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.issue-list-title,
+.issue-list-heading > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .issue-table-wrap {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -2466,10 +2588,21 @@ select:disabled {
   background: var(--surface);
   border-collapse: separate;
   border-spacing: 0;
-  font-size: clamp(9px, 0.78vw, 12px);
+  font-size: 11.5px;
   font-variant-numeric: tabular-nums;
+  table-layout: fixed;
   width: 100%;
 }
+
+/* Let Title use the remaining width even with very long contractor names. */
+.issue-table th:nth-child(1) { width: 6%; }
+.issue-table th:nth-child(2) { width: 13%; }
+.issue-table th:nth-child(3) { width: 8%; }
+.issue-table th:nth-child(5) { width: 10%; }
+.issue-table th:nth-child(6) { width: 9%; }
+.issue-table th:nth-child(7) { width: 9%; }
+.issue-table th:nth-child(8) { width: 13%; }
+.issue-table th:nth-child(9) { width: 8%; }
 
 .issue-table thead {
   background: var(--panel);
@@ -2491,9 +2624,9 @@ select:disabled {
 
 .issue-table th {
   color: var(--muted);
-  font-size: clamp(8px, 0.68vw, 10px);
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
   text-transform: uppercase;
 }
 
@@ -2554,6 +2687,33 @@ select:disabled {
 .status-pill.overdue {
   background: rgba(208, 59, 59, 0.12);
   color: #b3261e;
+}
+
+@container (max-width: 1300px) {
+  .issue-detail-slide .metric-chip { padding: 8px 10px; }
+  .issue-detail-slide .metric-chip strong { font-size: 20px; }
+  .issue-table td { padding: 5px 7px; font-size: 10.5px; }
+  .issue-table th { padding: 6px 7px; font-size: 9px; }
+  .issue-list li { gap: 1px; padding: 0 8px; }
+  .issue-list-title { font-size: 11px; }
+  .issue-list-heading .status-pill { padding: 1px 6px; }
+}
+
+@container (max-width: 1140px) {
+  .issue-detail-slide .detail-metrics,
+  .issue-lists,
+  .issue-table-wrap { margin-top: 7px; gap: 7px; }
+  .issue-detail-slide .metric-chip { display: flex; align-items: center; gap: 6px; padding: 5px 6px; }
+  .issue-detail-slide .metric-chip span { font-size: 9px; margin: 0; }
+  .issue-detail-slide .metric-chip strong { font-size: 17px; }
+  .issue-detail-slide .slide-header { padding-bottom: 4px; }
+  .issue-table td, .issue-table th { padding: 3px 4px; font-size: 9px; }
+  .issue-table th { font-size: 8px; }
+  .issue-table .status-pill { padding: 2px 5px; font-size: 9px; }
+  .issue-list li { gap: 0; padding: 0 6px; }
+  .issue-list-title, .issue-list-heading strong { font-size: 10px; }
+  .issue-list-heading { font-size: 9px; gap: 5px; }
+  .issue-list-heading .status-pill { font-size: 9px; }
 }
 
 .field-chart-grid {

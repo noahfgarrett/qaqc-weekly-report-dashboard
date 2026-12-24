@@ -1,7 +1,8 @@
 {
-  "version": "1.3.9",
+  "version": "1.4.0",
   "notes": [
-    "Update checks can now find packaged releases even when GitHub limits API requests",
-    "Updates shows when a check fails instead of reporting that the app is up to date"
+    "Issue Detail automatically fits 12, 24 or 36 issues per slide, with extra slides for busier weeks",
+    "Compact lists prioritize ID, Subtype, Status and Title. Choose Full table for all nine columns",
+    "The dashboard, clipboard, PDF and PowerPoint follow the same Issue Detail layout"
   ]
 }

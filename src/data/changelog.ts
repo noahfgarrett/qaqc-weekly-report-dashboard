@@ -7,6 +7,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.4.0',
+    date: '2026-12-24T13:38:14Z',
+    type: 'feature',
+    notes: [
+      'Issue Detail automatically fits 12, 24 or 36 issues per slide, with extra slides for busier weeks',
+      'Compact lists prioritize ID, Subtype, Status and Title. Choose Full table for all nine columns',
+      'The dashboard, clipboard, PDF and PowerPoint follow the same Issue Detail layout',
+    ],
+  },
+  {
     version: '1.3.9',
     date: '2026-12-16T20:21:00Z',
     type: 'fix',

@@ -457,12 +457,30 @@ function buildIssueTable(
   ])
 }
 
-export function selectIssueDetailExportRows(rows: IssueDetailRow[], pageSize = 14): IssueDetailRow[] {
+export const ISSUE_ROWS_PER_COLUMN = 12
+export type IssueLayout = 'auto' | 'table'
+
+export function selectIssueDetailExportRows(rows: IssueDetailRow[], pageSize = ISSUE_ROWS_PER_COLUMN): IssueDetailRow[] {
   const reportRows = rows.filter((row) => row.group !== 'Open for Discussion')
   const discussionRows = rows.filter((row) => row.group === 'Open for Discussion')
   const reportPageCount = Math.max(1, Math.ceil(reportRows.length / pageSize))
   const availableDiscussionRows = reportPageCount * pageSize - reportRows.length
   return [...reportRows, ...discussionRows.slice(0, availableDiscussionRows)]
+}
+
+// Discussion rows only fill the last occupied column. Balance short columns
+// when there aren't enough older open issues to fill all twelve slots.
+export function issueDetailPages(rows: IssueDetailRow[], layout: IssueLayout): IssueDetailRow[][][] {
+  const capacity = ISSUE_ROWS_PER_COLUMN * (layout === 'auto' ? 3 : 1)
+  if (!rows.length) return [[[]]]
+  const pages: IssueDetailRow[][][] = []
+  for (let start = 0; start < rows.length; start += capacity) {
+    const page = rows.slice(start, start + capacity)
+    const count = Math.ceil(page.length / ISSUE_ROWS_PER_COLUMN)
+    const boundary = (column: number) => Math.ceil(column * page.length / count)
+    pages.push(Array.from({ length: count }, (_, i) => page.slice(boundary(i), boundary(i + 1))))
+  }
+  return pages
 }
 
 function electricalIssueCount(row: InspectionRecord): number {
